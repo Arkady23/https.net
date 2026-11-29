@@ -212,7 +212,7 @@ The visual result of the C# .NET10 script:
      "POST_FILENAME=" + env.POST_FILENAME + ";<br>" + CRLF +;
      "QUERY_STRING=" + env.QUERY_STRING + ";<br>" + CRLF + ;
      "REMOTE_ADDR=" + env.REMOTE_ADDR + ";<br>" + CRLF + ;
-     "User_Agent=" + iif(varype(env.User_Agent)="U", ;
+     "User_Agent=" + iif(vartype(env.User_Agent)="U", ;
                  "",env.User_Agent) + ";<br>" + CRLF + ;
      "STD_INPUT=" + env.STD_INPUT + ";<br>" + CRLF + ;
      "Cookie=" + iif(vartype(env.Cookie)="U",  ;
