@@ -191,6 +191,9 @@ public class Post {
 Примеры онлайн:
 - https://a.kornienko.ru:8443/test.cs?lkdlkdlkdlkdlkd
 - https://a.kornienko.ru:8443/post.html
+
+The visual result of the prg script:
+![The visual result of the prg script](docs/pic/photo_2026-11-29_20-53-21.jpg)
 ### Пример Visual Foxpro скрипта test.prg
 ```xBase
 * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
