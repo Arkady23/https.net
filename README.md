@@ -236,7 +236,7 @@ The visual result of the prg script:
 ![The visual result of the prg script](screenShots/2025-05-04.png)
 
 If there is an error in the prg file:
-![If there is an error in the prg file](screenShots/if-error-in-prg-file.png)
+![If there is an error in the prg file](docs/pic/photo_2026-11-29_20-53-10.jpg)
 ### Входящий поток POST и кодировка
 Сервер https.net принимает и передаёт скрипту входящий поток как есть и поэтому кодировка потока не изменяется.
 #### Обработчик FoxPro9.exe
