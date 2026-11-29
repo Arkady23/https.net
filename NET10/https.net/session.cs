@@ -1,7 +1,7 @@
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 //!!                                                         !!
 //!!    https.net сервер на C#.      Автор: A.Б.Корниенко    !!
-//!!    class Session                версия от 27.11.2026    !!
+//!!    class Session                версия от 29.11.2026    !!
 //!!                                                         !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -55,6 +55,7 @@ namespace https2 {
          isCC, isCT, isDate, isGzip, isHttps;
     Dictionary<string, string> env= new Dictionary<string, string>(16,
                                         StringComparer.OrdinalIgnoreCase);
+    readonly object[] VFPenv= new object[7];
     CancellationTokenSource readCts = new();
     CancellationTokenSource handCts = new();
     CancellationTokenSource exeCts = new();
@@ -233,10 +234,9 @@ namespace https2 {
         }
 
         client.Close();
-        if(R > 1) {
-          if(R > 2) {
-            F.clear_prg(m);
-          }
+        if(R==3) {
+          F.clear_prg(m);
+          Array.Clear(VFPenv);
         }
 
         if(F.log9 > 0) {
@@ -389,7 +389,7 @@ namespace https2 {
              m = -1;
              if(F.vfpa != null && F.freeVFP.TryPop(out m)) {
                 if(F.vfpb[m] == 0) {
-                  ts = Task.Run(() => F.start_VFP(m));
+                  ts = ComRunner.Run(() => F.start_VFP(m));
                 }
              }
              break;
@@ -555,7 +555,7 @@ namespace https2 {
     }
 
     // Проверка существования файла без аллокаций строк
-    bool CheckFile(ReadOnlySpan<char> Part2= default, int dir16= 0, bool loadDll= false) {
+    bool CheckFile(ReadOnlySpan<char> Part2 = default, int dir16 = 0, bool loadDll = false) {
       int total= nres + Part2.Length;
 
       if(total > res.Length) return false;
@@ -564,17 +564,14 @@ namespace https2 {
       int i= F.DocumentRoot.Length;
       if(total <= i) return false;
 
-      string finalPathToCheck= res.AsSpan(i, total-i).ToString();
+      // Берём срез без создания строки (0 аллокаций)
+      ReadOnlySpan<char> pathSpan = res.AsSpan(i, total - i);
 
-      // Вызываем метод быстрой проверки наличия файла
-      // dir16 == 0 -> ищем файл, любое другое -> ищем папку
-      if(!F.FileExists(finalPathToCheck, dir16 != 0)) return false;
-
+      if(!F.FileExists(pathSpan, dir16 != 0)) return false;
       if(loadDll) {
-        // Сработает ТОЛЬКО при первом запуске или сразу
-        // после обновления index.dll на диске!
-        if(!F.Dlls.TryGetValue(finalPathToCheck, out m) || F.aDll[m] == null)
-           nTs = Task.Run(() => F.start_DLL(finalPathToCheck));
+        string finalPathToCheck= pathSpan.ToString();
+        if(!F.Dlls.TryGetValue(finalPathToCheck, out m) || F.aDll[m]==null)
+           nTs= Task.Run(() => F.start_DLL(finalPathToCheck));
       }
 
       return true;
@@ -836,9 +833,7 @@ namespace https2 {
 
     // Занести в буфер существующую строку
     void SetToBuf(ReadOnlySpan<char> x) {
-      Span<byte> xSpan = buf.AsSpan(k);
-      F.UTF8.GetEncoder().Convert(x, xSpan, flush: true, out int _, out int iAdd, out bool _);
-      k += iAdd;
+      if(F.UTF8.TryGetBytes(x, buf.AsSpan(k), out int iAdd)) k += iAdd;
     }
 
     // Занести в буфер число int или long
@@ -913,6 +908,7 @@ namespace https2 {
             cs_start(filename);         // Записываем заголовки
           } else {
             prg_start(filename);        // Записываем заголовки
+            VFPenv[6]= string.Empty;
           }
 
           await fileOpenTask.ConfigureAwait(false);
@@ -929,10 +925,8 @@ namespace https2 {
           }
         } else {
           prg_start(filename);                          // Записываем заголовки
-          if(Actual_Length > 0) {                       // Записываем хвост
-            F.vfp[m].SetVar("STD_INPUT",buf.AsSpan(parsedPosition,
-                            (int)Actual_Length).ToArray());
-          }
+          VFPenv[6]= Actual_Length > 0 ?                // Записываем хвост
+              buf.AsSpan(parsedPosition, (int)Actual_Length).ToArray() : string.Empty;
         }
         await send_stream(R).ConfigureAwait(false);     // Записываем POST
       }
@@ -963,13 +957,12 @@ namespace https2 {
     }
 
     void prg_start(string filename) {
-      var VFP = F.vfp[m];
-      VFP.SetVar("REMOTE_ADDR", IP.ToString());
-      VFP.SetVar("SERVER_PROTOCOL", (isHttps? "https": "http"));
-      VFP.SetVar("SCRIPT_FILENAME",fullres(res.AsSpan(0, nres)));
-      VFP.SetVar("HTTP_HEADERS",buf.AsSpan(firstLine, headersLen).ToArray());
-      VFP.SetVar("QUERY_STRING",buf.AsSpan(iQUERY_STRING, nQUERY_STRING).ToArray());
-      VFP.SetVar("POST_FILENAME", nfilename > 0? $"{F.Folder}{filename}" : string.Empty);
+      VFPenv[0]= IP.ToString();
+      VFPenv[1]= isHttps? "https": "http";
+      VFPenv[2]= fullres(res.AsSpan(0, nres));
+      VFPenv[3]= buf.AsSpan(firstLine, headersLen).ToArray();
+      VFPenv[4]= buf.AsSpan(iQUERY_STRING, nQUERY_STRING).ToArray();
+      VFPenv[5]= nfilename>0? $"{F.Folder}{filename}" : string.Empty;
     }
 
     // Передача данных POST из потока в объект
@@ -981,6 +974,7 @@ namespace https2 {
       // или записать в файл.
 
       if(Actual_Length<Content_Length && eof==1) {
+        k1 = 0;
         l1 = true;
         nbuf = F.bu;    // Читаем на всю длину буфера
         while (l1) {
@@ -995,7 +989,7 @@ namespace https2 {
               await stdInput.WriteAsync(buf.AsMemory(0, i)).ConfigureAwait(false);
               break;
             case 3:
-              F.vfp[m].STD_INPUTADD(buf.AsSpan(0,i).ToArray());
+              F.vfp[m].STD_INPUTADD(++k1, buf.AsSpan(0,i).ToArray());
               break;
             default:
               await file1.WriteAsync(buf.AsMemory(0,i)).ConfigureAwait(false);
@@ -1046,16 +1040,21 @@ namespace https2 {
       SetToBuf(H1);
       SetToBuf("500 Internal Server Error"u8);
       SetHead();
-      SetToBuf(GetCT(-1));
-      SetToBuf(CRLF);
+      SetToBuf(GetCT(0)); k-=2;
+      SetToBuf("; charset=utf-8\r\n\r\n"u8);
+    }
+    void set_err2() {
+      SetToBuf("<h3>Server response:</h3>"u8);
     }
     void set_errCS() {
       set_err();
-      SetToBuf("Error in C#: "u8);
+      SetToBuf("<h1>Error in C#</h1>"u8);
+      set_err2();
     }
     void set_errVFP() {
       set_err();
-      SetToBuf("Error in FoxPro: "u8);
+      SetToBuf("<h1>Error in FoxPro<h1>"u8);
+      set_err2();
     }
 
     // ОБРАБОТКА СКРИПТА .CS
@@ -1173,32 +1172,47 @@ namespace https2 {
       l = F.dirtyPrg.GetAlternateLookup<ReadOnlySpan<char>>()
                            .TryRemove(res.AsSpan(i, nres-i), out _);
       try {
-        ret = await Task.Run(() => F.vfp[m].Eval(l)).WaitAsync(exeCts.Token) as string;
+        object raw= await ComRunner.Run(() =>
+                    F.vfp[m].DO(l,VFPenv)).WaitAsync(exeCts.Token).ConfigureAwait(false);
+        (ret, System.Array comArray) = raw switch {
+          string s => (s, null),
+          System.Array a when a.GetType().GetElementType()==typeof(byte) => (null, a),
+          System.Array a => (
+            a.Length > 0 ? a.GetValue(a.GetLowerBound(0)) as string : null,
+            a.Length > 1 ? a.GetValue(a.GetLowerBound(0)+ 1) as System.Array : null
+          ),
+          _ => (null, null)
+        };
         await SetStatusAsync(ret).ConfigureAwait(false);
-
-        // Получаем и отправляем в stream массив из FoxPro
-        if(F.vfp[m].STD_OUTBIN() is System.Array comArray) {
-          Actual_Length = comArray.LongLength - 1;
-          if(Actual_Length > 0) {
-            GCHandle handle = GCHandle.Alloc(comArray, GCHandleType.Pinned);
+        if(comArray != null && comArray.Length > 0) {
+          Actual_Length = comArray.LongLength;
+          GCHandle handle = GCHandle.Alloc(comArray, GCHandleType.Pinned);
+          try {
+            IntPtr intPtr = Marshal.UnsafeAddrOfPinnedArrayElement(comArray, 0);
+            unsafe {
+              VFPstream = new UnmanagedMemoryStream((byte*)intPtr,
+                                 Actual_Length, Actual_Length, FileAccess.Read);
+            }
+            using (VFPstream) {
+              await VFPstream.CopyToAsync(stream).ConfigureAwait(false);
+            }
+          } finally {
+            if(handle.IsAllocated) handle.Free();
+          }
+        } else if(string.IsNullOrEmpty(ret) && !l1) {
+          set_errVFP();
+          if(F.vfp[m].ERROR_MESS is System.Array errArray && errArray.Length > 0) {
+            GCHandle handle = GCHandle.Alloc(errArray, GCHandleType.Pinned);
             try {
-              IntPtr intPtr = Marshal.UnsafeAddrOfPinnedArrayElement(comArray, 1);
+              IntPtr intPtr = Marshal.UnsafeAddrOfPinnedArrayElement(errArray, 0);
               unsafe {
-                VFPstream = new UnmanagedMemoryStream((byte*)intPtr,
-                                   Actual_Length, Actual_Length, FileAccess.Read);
-              }
-              using (VFPstream) {
-                await VFPstream.CopyToAsync(stream).ConfigureAwait(false);
+                SetToBuf(new ReadOnlySpan<byte>((void*)intPtr, errArray.Length));
               }
             } finally {
               if(handle.IsAllocated) handle.Free();
             }
-          } else {
-            set_errVFP();
-            SetToBuf(F.vfp[m].ERROR_MESS as string is string VFPerr ?
-                     VFPerr : ReadOnlySpan<char>.Empty);
-            await stream.WriteAsync(buf.AsMemory(0, k)).ConfigureAwait(false);
           }
+          await stream.WriteAsync(buf.AsMemory(0, k)).ConfigureAwait(false);
         }
         if(l1) {
           await FileToStreamAsync(ExtractFilenameAsString(ret.AsSpan())).ConfigureAwait(false);

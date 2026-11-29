@@ -1,7 +1,7 @@
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 //!!                                                     !!
 //!!   https.net сервер на C#.    Автор: A.Б.Корниенко   !!
-//!!   Головной блок              версия от 28.11.2026   !!
+//!!   Головной блок              версия от 29.11.2026   !!
 //!!                                                     !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -36,8 +36,52 @@ using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Security.Authentication;
 using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Caching.Memory;
 using System.Security.Cryptography.X509Certificates;
+
+static class ComRunner {
+  private readonly record struct WorkItem(Func<object> Work, TaskCompletionSource<object> Tcs);
+
+  private static readonly Channel<WorkItem> _channel = Channel.CreateUnbounded<WorkItem>(
+                 new UnboundedChannelOptions { SingleReader = false, SingleWriter = false });
+
+  // Запускаем фиксированный пул выделенных MTA-потоков (например, по числу экземпляров VFP)
+  public static void StartWorkers(int workerCount) {
+    for (int i = 0; i < workerCount; i++) {
+      var thread = new Thread(WorkerLoop) {
+          IsBackground = true,
+          Name = $"VFP-COM-Worker-{i}"
+      };
+      thread.SetApartmentState(ApartmentState.MTA);
+      thread.Start();
+    }
+  }
+
+  public static Task<object> Run(Func<object> work) {
+    var tcs = new TaskCompletionSource<object>(
+                  TaskCreationOptions.RunContinuationsAsynchronously);
+    if(!_channel.Writer.TryWrite(new WorkItem(work, tcs)))
+        tcs.SetException(new InvalidOperationException("ComRunner channel closed."));
+    return tcs.Task;
+  }
+
+  public static async Task<bool> Run(Func<bool> work) {
+    var res = await Run(() => (object)work()).ConfigureAwait(false);
+    return (bool)res;
+  }
+
+  private static void WorkerLoop() {
+    var reader = _channel.Reader;
+    while (reader.WaitToReadAsync().AsTask().GetAwaiter().GetResult()) {
+      while (reader.TryRead(out var item)) {
+        try {
+          item.Tcs.SetResult(item.Work());
+        } catch (Exception ex) {
+          item.Tcs.SetException(ex);
+        }
+      }
+    }
+  }
+}
 
 public class F : Form {
     public static readonly Encoding UTF8= new UTF8Encoding(encoderShouldEmitUTF8Identifier:false);
@@ -68,13 +112,8 @@ public class F : Form {
     ToolStripMenuItem menuS = new ToolStripMenuItem();
     ToolStripMenuItem menuR = new ToolStripMenuItem();
     ContextMenuStrip menu = new ContextMenuStrip();
-    static readonly object logFlush = new object();
-    public static ConcurrentStack<int> freeVFP;
-    static PhysicalFileProvider fileProvider;
     IContainer conta = new Container();
     CancellationTokenSource cts;
-    static MemoryCache cache;
-    static Server ser;
     NotifyIcon nIcon;
     TextBox textBox1;
     string[] param;
@@ -85,7 +124,7 @@ public class F : Form {
     public const string DI="index.html", stopIconText= hs+" is stopped",
                  logX=hn+".x.log", logY=hn+".y.log", DirectorySessions="Sessions",
            //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-                 ver="version 2.6.2", verD="November 2026";   //!!
+                 ver="version 2.6.3", verD="November 2026";   //!!
            //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     public const  int i8=1500000, i9=2147483647;
     public static int i, k, port, port1, Port, Port1, post, st, qu, bu, bu2, db, db1, maxVFP,
@@ -95,6 +134,14 @@ public class F : Form {
                   HeaderBufSize2= 3072,   // 3 KB  - последующий размер буфера заголовков
                   MaxHeaderSize= 29696;   // 29 KB - максимальный размер под заголовки
                                           //         за минусом текущего буфера
+    static readonly ConcurrentDictionary<string, bool> fileCache=
+                                                       new(StringComparer.OrdinalIgnoreCase);
+    static readonly ConcurrentDictionary<string, bool>.AlternateLookup<ReadOnlySpan<char>>
+                              fileLookup= fileCache.GetAlternateLookup<ReadOnlySpan<char>>();
+    static readonly ConcurrentDictionary<string, bool> dirCache=
+                                                       new(StringComparer.OrdinalIgnoreCase);
+    static readonly ConcurrentDictionary<string, bool>.AlternateLookup<ReadOnlySpan<char>>
+                              dirLookup= dirCache.GetAlternateLookup<ReadOnlySpan<char>>();
     public static string DocumentRoot, Folder=Thread.GetDomain().BaseDirectory, DirectoryCs,
                   DirectoryIndex, fullRoot, pfxPw, cfToken=string.Empty, logZ=string.Empty;
     static readonly Channel<ReadOnlyMemory<char>> logQueue =
@@ -109,10 +156,14 @@ public class F : Form {
     public static SslServerAuthenticationOptions cert = null;
     static List<DnsRecord> DnsCache = new List<DnsRecord>();
     static DateTime CertWriteTime = DateTime.UtcNow;
+    static readonly object logFlush = new object();
     public static IPAddress IP = IPAddress.None;
+    public static ConcurrentStack<int> freeVFP;
+    static PhysicalFileProvider fileProvider;
     public static StreamWriter logSW = null;
     public static Session[] session = null;
     public static FileStream logFS = null;
+    static FileSystemWatcher siteWatcher;
     public static dynamic[] vfp = null;
     static string IPv6 = string.Empty;
     public static Type vfpa = null;
@@ -120,6 +171,7 @@ public class F : Form {
     public static int[] vfpi;
     static string CerFile;
     int a9=1000, s9=32767;
+    static Server ser;
     bool l=true;      // Аргументы запуска верные
 
     // Делегат cs-скрипта: принимает (env, inputStream),
@@ -411,7 +463,7 @@ public class F : Form {
             }
             if(vfpa!=null){
 
-              VFP9= vfp[0].Eval("sys(17)")=="Pentium";
+              VFP9= vfp[0].Eval("VERSION(5)") <= 900;
               maxVFP= VFP9? 16777184 : 67108832;
               VFPclr= vfp[0].Eval("file(THIS.VFPclear)");
               vfpi[0]= vfp[0].ProcessID;
@@ -424,6 +476,7 @@ public class F : Form {
 
           // Создать начальное количество COM FoxPro9
           if(vfpa!=null){
+            ComRunner.StartWorkers(db);  // Инициализация выделенных STA-потоков
             if(db1>0) {
               if(db1>db) db1=db;
               for (i=1; i<db1; i++) if(start_VFP(i,1)) break;
@@ -433,14 +486,45 @@ public class F : Form {
             }
           }
 
-          // Запускаем движок https
+          // Подписываемся на папку с документами
           fullRoot = Path.GetFullPath(DocumentRoot);
-          fileProvider = new PhysicalFileProvider(fullRoot);
+          if(siteWatcher != null) {
+            siteWatcher.EnableRaisingEvents = false;
+            siteWatcher.Changed -= OnSiteFileChanged;
+            siteWatcher.Created -= OnSiteFileChanged;
+            siteWatcher.Deleted -= OnSiteFileChanged;
+            siteWatcher.Renamed -= OnSiteFileChanged;
+            siteWatcher.Dispose();
+            siteWatcher= null;
+          }
+          fileProvider?.Dispose();
 
-          // Обязательно передаем лимит в 10 000 записей (примерно 4Мб)
-          // для защиты памяти от ботов
-          cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = 10000 });
+          // Если папка DocumentRoot изменилась
+          string newFullRoot= Path.GetFullPath(DocumentRoot);
+          if(!string.Equals(fullRoot, newFullRoot, StringComparison.OrdinalIgnoreCase)) {
+            fileCache.Clear();
+            dirCache.Clear();
+            dirtyPrg.Clear();
+          }
+          fullRoot = newFullRoot;
 
+          // Запускаем заново
+          fileProvider= new PhysicalFileProvider(fullRoot);
+          siteWatcher = new FileSystemWatcher(fullRoot) {
+            IncludeSubdirectories= true,
+            NotifyFilter= NotifyFilters.FileName |
+                          NotifyFilters.DirectoryName |
+                          NotifyFilters.CreationTime |
+                          NotifyFilters.LastWrite,
+            InternalBufferSize = 65536
+          };
+          siteWatcher.Changed += OnSiteFileChanged;
+          siteWatcher.Created += OnSiteFileChanged;
+          siteWatcher.Deleted += OnSiteFileChanged;
+          siteWatcher.Renamed += OnSiteFileChanged;
+          siteWatcher.EnableRaisingEvents = true;
+
+          // Запускаем движок https
           if(Directory.Exists(DirectorySessions)) Directory.Delete(DirectorySessions,true);
           ser = new Server();
           if(ser.Start(
@@ -675,44 +759,44 @@ public class F : Form {
       });
     }
 
-    // Быстрая проверка наличия файла
-    public static bool FileExists(string relativePath, bool isDir) {
-      // Кодируем тип запроса в ключ (f: для файлов, d: для папок), чтобы кэш их не путал
-      string cacheKey = (isDir ? "d:" : "f:") + relativePath;
+    static void OnSiteFileChanged(object sender, FileSystemEventArgs e) {
+      if(string.IsNullOrEmpty(e.Name)) return;
 
-      // 1. Проверяем оперативную память (0 аллокаций, если запись уже есть)
-      if (cache.TryGetValue(cacheKey, out bool exists)) return exists;
+      // Игнорируем файлы и папки в самом корне www (в них нет разделителя подпапки)
+      if(!e.Name.Contains('\\')) return;
 
-      // 2. Промах мимо кэша — один раз лезем на диск через провайдер .NET 10
-      Microsoft.Extensions.FileProviders.IFileInfo fileInfo =
-                           fileProvider.GetFileInfo(relativePath);
+      string relPath = e.Name.Replace('\\', '/');
+      if(relPath.EndsWith(".prg", StringComparison.OrdinalIgnoreCase))
+                                  dirtyPrg[relPath] = 0;
 
-      bool isPrg = false;
-      if (isDir) {
-        exists = fileInfo.Exists && fileInfo.IsDirectory;
+      if(e.ChangeType is WatcherChangeTypes.Deleted or WatcherChangeTypes.Renamed) {
+        fileCache.Clear();
+        dirCache.Clear();
       } else {
-        exists = fileInfo.Exists && !fileInfo.IsDirectory;
-        isPrg = exists && relativePath.EndsWith(".prg", StringComparison.OrdinalIgnoreCase);
+        fileCache.TryRemove(relPath, out _);
+        dirCache.TryRemove(relPath, out _);
       }
+    }
 
-      // 3. Создаем подписку Windows на этот путь и защищаем память от ботов
-      Microsoft.Extensions.Primitives.IChangeToken changeToken =
-                           fileProvider.Watch(relativePath);
+    // Быстрая проверка наличия файла
+    public static bool FileExists(ReadOnlySpan<char> relativePath, bool isDir) {
+      var lookup= isDir? dirLookup: fileLookup;
 
-      var cacheOptions = new MemoryCacheEntryOptions { Size = 1 };
-      MemoryCacheEntryExtensions.AddExpirationToken(cacheOptions, changeToken);
+      // 1. Поиск в RAM по Span — 0 аллокаций!
+      if(lookup.TryGetValue(relativePath, out bool exists)) return exists;
 
-      IDisposable systemRegistration = changeToken.RegisterChangeCallback(_ => {
-        if (isPrg) dirtyPrg[relativePath] = 0;
-      }, null);
+      // 2. Промах мимо кэша — один раз лезем на диск
+      string relStr = relativePath.ToString();
+      var fileInfo = fileProvider.GetFileInfo(relStr);
 
-      MemoryCacheEntryExtensions.RegisterPostEvictionCallback(cacheOptions,
-             (key, value, reason, state) => {
-         if (state is IDisposable disposable) disposable.Dispose();
-      }, systemRegistration);
+      exists= isDir? (fileInfo.Exists && fileInfo.IsDirectory):
+                     (fileInfo.Exists && !fileInfo.IsDirectory);
 
-      // Сохраняем результат в RAM
-      cache.Set(cacheKey, exists, cacheOptions);
+      // Защита памяти от ботов (аналог SizeLimit = 10000)
+      var targetCache = isDir? dirCache: fileCache;
+      if(targetCache.Count >= 10000) targetCache.Clear();
+
+      targetCache[relStr]= exists;
 
       return exists;
     }
