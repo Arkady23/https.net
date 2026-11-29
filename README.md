@@ -233,7 +233,7 @@ public class Post {
 Пример онлайн https://a.kornienko.ru:8443/test.prg?lkdlkdlkdlkdlkd  
 
 The visual result of the prg script:
-![The visual result of the prg script](screenShots/2025-05-04.png)
+![The visual result of the prg script](docs/pic/photo_2026-11-29_20-53-21.jpg)
 
 If there is an error in the prg file:
 ![If there is an error in the prg file](docs/pic/photo_2026-11-29_20-53-10.jpg)
