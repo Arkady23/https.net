@@ -1,7 +1,7 @@
 *!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 *!!  Взаимообмен между https.net сервером и скриптами через  !!
 *!!  COM EXE повторитель                                     !!
-*!!  Авторы: А.Корниенко & AI Collaborator       27.11.2026  !!
+*!!  Авторы: А.Корниенко & AI Collaborator       29.11.2026  !!
 *!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 *  Протокол быстрого CGI для Visual FoxPro9: FoxPro9.Shell (C)
@@ -10,9 +10,8 @@
 *    (32-бит)
 * 2. Переменные среды и POST данные передаются без дублирования
 *    памяти через единый глобальный указатель env.
-* 3. Метод Eval() автоматически  разделяет  выполнение  внешних
-*    .prg  скриптов  с  изоляцией  путей  и  вызовы  внутренних
-*    функций FoxPro.
+* 3. Метод  DO()  выполняет  внешние .prg скрипты  с  изоляцией
+*    путей.
 * 4. После каждого запроса  метод clearPRG() выполняет точечный
 *    сброс  ресурсов (CLOSE/CLEAR) и  контролирует  пул  памяти
 *    SYS(1001).
@@ -26,6 +25,7 @@ DEFINE CLASS Shell AS Custom OLEPUBLIC
   ERROR_MESS = ""
   ERROR_CODE = 0
   ProcessID = 0
+  CHUNK_COUNT = 0
     
   * Храним стартовый (максимальный) объем доступной памяти пула
   * и полный путь к допустимой программе очистки мусора
@@ -42,61 +42,84 @@ DEFINE CLASS Shell AS Custom OLEPUBLIC
   ENDPROC
 
   * Добавляем данные в STD_INPUT
-  PROCEDURE STD_INPUTADD(Value)
-    THIS.STD_INPUT = THIS.STD_INPUT + m.Value
-  ENDPROC
-
-  * Отдаем массив байт
-  PROCEDURE STD_OUTBIN
-    RETURN CAST(THIS.STD_OUTPUT AS W)
+  PROCEDURE STD_INPUTADD(n, Value)
+    THIS.AddProperty("STD_INPUT"+TRAN(m.n), m.Value)
+    THIS.CHUNK_COUNT = m.n
   ENDPROC
 
   PROCEDURE SetVar(VarName, Value)
-    THIS.AddProperty(VarName, Value)
+    THIS.AddProperty(m.VarName, m.Value)
   ENDPROC
 
-  * Универсальный метод вычисления выражений и запуска prg
-  PROCEDURE Eval(res)
+  * Метод запуска prg
+  FUNCTION DO(res, aEnv)
+    EXTERNAL ARRAY aEnv
     LOCAL i, cPath, l, prg, n, ret, heads[1]
-    IF VARTYPE(m.res) = "C"
-      i = -1
-    ELSE
-      PUBLIC env
-      env = THIS
-      l = m.res
-      i = rat("/", THIS.SCRIPT_FILENAME)
-      prg = subs(THIS.SCRIPT_FILENAME, m.i+1)
-      res = JUSTSTEM(m.prg)+"()"
-    ENDI
+    PUBLIC env
+
+    THIS.STD_INPUT = aEnv[7]
+    THIS.AddProperty("REMOTE_ADDR", aEnv[1])
+    THIS.AddProperty("QUERY_STRING", aEnv[5])
+    THIS.AddProperty("POST_FILENAME", aEnv[6])
+    THIS.AddProperty("SERVER_PROTOCOL", aEnv[2])
+    THIS.AddProperty("SCRIPT_FILENAME", aEnv[3])
+    env = THIS
+    l = m.res
+    i = rat("/", THIS.SCRIPT_FILENAME)
+    prg = subs(THIS.SCRIPT_FILENAME, m.i+1)
+    res = JUSTSTEM(m.prg)+"()"
 
     TRY
-      IF m.i > 0    && Случай передачи prg (не указан параметр)
-        cPath = '"'+LEFT(THIS.SCRIPT_FILENAME, m.i)+'"'
-        SET DEFA TO (m.cPath)
-        IF m.l      && Если C# сообщил, что .prg изменился на диске
-          COMPILE (m.prg) NODEBUG
-        ENDI
-        n = ALINES(heads, THIS.HTTP_HEADERS, 4, 0h0D, 0h0A)
-        FOR i = 1 TO m.n
-          THIS.AddProperty(ALLT(CHRTRAN(STREXTRACT(heads[i],"",":"),"-", "_")), ;
-                           ALLT(STREXTRACT(heads[i],":"), 0, 0h20))
-        ENDFOR
+      cPath = '"'+LEFT(THIS.SCRIPT_FILENAME, m.i)+'"'
+      SET DEFA TO (m.cPath)
+      IF m.l      && Если C# сообщил, что .prg изменился на диске
+        COMPILE (m.prg) NODEBUG
       ENDI
+      n = ALINES(heads, aEnv[4], 4, 0h0D, 0h0A)
+      FOR i = 1 TO m.n
+        THIS.AddProperty(ALLT(CHRTRAN(STREXTRACT(heads[i],"",":"),"-", "_")), ;
+                         ALLT(STREXTRACT(heads[i],":"), 0, 0h20))
+      ENDFOR
       ret = EVALUATE(m.res)
     CATCH TO oException
-      IF m.i > 0 AND oException.ErrorNo = 1 AND NOT m.l
+      IF oException.ErrorNo = 1 AND NOT m.l
         TRY
           COMPILE (m.prg) NODEBUG
           ret = EVALUATE(m.res)
         CATCH TO oException
-          THIS.SetCatchError(m.oException, "EVAL")
-          ret = ""
+          THIS.SetCatchError(m.oException, "DO")
+          STORE "" TO THIS.STD_OUTPUT, ret
         ENDTRY
       ELSE
-        THIS.SetCatchError(m.oException, "EVAL")
-        ret = ""
+        THIS.SetCatchError(m.oException, "DO")
+        STORE "" TO THIS.STD_OUTPUT, ret
       ENDI
     ENDTRY
+    DO CASE
+    CASE VARTYPE(m.ret) # "C" OR EMPTY(m.ret)
+       RETURN THIS.ToBlob()
+    CASE EMPTY(THIS.STD_OUTPUT)
+       RETURN m.ret
+    ENDCASE
+    LOCAL aRET[2]
+    aRET[1] = m.ret
+    aRET[2] = THIS.ToBlob()
+    RETURN @aRET
+  ENDFUNC
+
+  * Метод вычисления выражений
+  PROCEDURE Eval(res)
+    LOCAL ret
+
+    TRY
+      ret = EVALUATE(m.res)
+    CATCH TO oException
+      THIS.SetCatchError(m.oException, "EVAL")
+      STORE "" TO THIS.STD_OUTPUT, ret
+    ENDTRY
+    IF VARTYPE(m.ret) = "C"
+      RETURN CAST(m.ret AS W)
+    ENDIF
     RETURN m.ret
   ENDPROC
         
@@ -135,7 +158,7 @@ DEFINE CLASS Shell AS Custom OLEPUBLIC
     FOR i = 1 TO m.PropCount
        PropName = Props[m.i]
        IF PEMSTATUS(THIS, m.PropName, 4) AND NOT INLIST(m.PropName, "PROCESSID", ;
-                            "STD_INPUT", "STD_OUTPUT", "ERROR_MESS", "ERROR_CODE")
+              "CHUNK_COUNT", "STD_INPUT", "STD_OUTPUT", "ERROR_MESS", "ERROR_CODE")
           THIS.RemoveProperty(m.PropName)
        ENDIF
     ENDFOR
@@ -148,6 +171,19 @@ DEFINE CLASS Shell AS Custom OLEPUBLIC
     ENDIF
     RETURN .F.
   ENDPROC
+
+  * Слияние всех чанков POST-запроса в один общий Blob
+  FUNCTION AllPost()
+    LOCAL i, cRes
+    IF EMPTY(THIS.CHUNK_COUNT)
+      RETURN THIS.STD_INPUT
+    ENDIF
+    cRes = THIS.STD_INPUT
+    FOR i = 1 TO THIS.CHUNK_COUNT
+      cRes = m.cRes + EVALUATE("THIS.STD_INPUT" + TRAN(m.i))
+    ENDFOR
+    RETURN m.cRes
+  ENDFUNC
 
   * Внутренний метод восстановления настроек по умолчанию
   PROTECTED PROCEDURE SetDefaultEnvironment
@@ -163,7 +199,7 @@ DEFINE CLASS Shell AS Custom OLEPUBLIC
     SET DELETED ON
     SET MARK TO '.'
     SET HOURS TO 24
-    THIS.ERROR_CODE = 0
+    STOR 0 TO THIS.ERROR_CODE, THIS.CHUNK_COUNT
     STOR "" TO THIS.ERROR_MESS, THIS.STD_INPUT, THIS.STD_OUTPUT
   ENDPROC
 
@@ -178,12 +214,16 @@ DEFINE CLASS Shell AS Custom OLEPUBLIC
     ENDTRY
   ENDPROC
 
+  PROTECTED FUNCTION ToBlob
+    RETURN CAST(THIS.STD_OUTPUT AS W)
+  ENDFUNC
+
   * Внутренний метод централизованного логирования исключений TRY-CATCH
   PROTECTED PROCEDURE SetCatchError(oException, ContextText)
     THIS.ERROR_CODE = oException.ErrorNo
-    THIS.ERROR_MESS = STRCONV(m.ContextText + " ERROR: " + oException.Message + ;
+    THIS.ERROR_MESS = CAST(STRCONV(m.ContextText + " ERROR: " + oException.Message + ;
                       " (Code: " + TRAN(oException.ErrorNo) + ")" + ;
                       " in " + ALLTRIM(oException.Procedure) + ;
-                      " Line: " + TRAN(oException.LineNo),9)
+                      " Line: " + TRAN(oException.LineNo),9) AS W)
   ENDPROC
 ENDDEFINE
