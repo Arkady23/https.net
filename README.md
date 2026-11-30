@@ -166,7 +166,7 @@ STD_INPUT={STD_INPUT}.
 
     // Необязательный возврат статуса (null = стандартный "200 OK")
     return (null, Encoding.UTF8.GetBytes(html));
-   }
+  }
 }
 
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -192,7 +192,7 @@ public class Post {
 
 The visual result of the C# .NET10 script:
 ![The visual result of the cs script](docs/pic/photo_2026-11-29_21-05-56.jpg)
-### Пример Visual Foxpro скрипта test.prg
+### Пример Visual FoxPro скрипта test.prg
 ```xBase
 * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 *  Тест. Вывод переменных окружения.                   версия 30.11.2026  *
