@@ -31,4 +31,4 @@
 * to the header names in the incoming request.
 
 RETURN "200 OK"    && If the return status is "200 OK", RETURN
-*                     can be omitted.
+                   && can be omitted.
