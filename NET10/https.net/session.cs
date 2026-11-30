@@ -166,6 +166,7 @@ namespace https2 {
         }
 
         // Заголовки прочитали, фомируем ответ
+        dt1 = DateTime.UtcNow;    // фиксируем время начала формирования ответа
         if(R>0) {
           nbuf = F.bu;
           if(R>1) {
@@ -760,7 +761,6 @@ namespace https2 {
         // Дополнительная проверка на конец потока (EOF)
         if(i > 0) {
           if(eof == 0) {
-            dt1 = DateTime.UtcNow;
             nbuf = F.HeaderBufSize2;  // Увеличим буфер
             eof = 1;                  // Обычное чтение
           }

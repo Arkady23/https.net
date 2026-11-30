@@ -1,7 +1,7 @@
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 //!!                                                     !!
 //!!   https.net сервер на C#.    Автор: A.Б.Корниенко   !!
-//!!   Головной блок              версия от 29.11.2026   !!
+//!!   Головной блок              версия от 30.11.2026   !!
 //!!                                                     !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -124,7 +124,7 @@ public class F : Form {
     public const string DI="index.html", stopIconText= hs+" is stopped",
                  logX=hn+".x.log", logY=hn+".y.log", DirectorySessions="Sessions",
            //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-                 ver="version 2.6.3", verD="November 2026";   //!!
+                 ver="version 2.6.4", verD="November 2026";   //!!
            //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     public const  int i8=1500000, i9=2147483647;
     public static int i, k, port, port1, Port, Port1, post, st, qu, bu, bu2, db, db1, maxVFP,
@@ -1086,7 +1086,7 @@ public class F : Form {
       var scriptsMap= new Dictionary<string, ScriptDelegate>(StringComparer.OrdinalIgnoreCase);
       foreach (var type in assembly.GetTypes()) {
         if(!type.IsPublic || type.IsAbstract) continue;
-        var method= type.GetMethod("EvalAsync",
+        var method= type.GetMethod("DoAsync",
                     [typeof(Dictionary<string, string>), typeof(Stream)]);
         if(method != null && method.ReturnType == typeof(Task<(string, byte[])>)) {
           var instance = Activator.CreateInstance(type);
