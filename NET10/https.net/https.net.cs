@@ -823,9 +823,9 @@ public class F : Form {
           FileInfo olderFile = (infoX.LastWriteTime >= infoY.LastWriteTime) ? infoY : infoX;
 
           // Проверяем Exists только здесь, чтобы не упасть при чтении .Length
-          if(newerFile.Exists && newerFile.Length < 75L * log9) {
+          if(newerFile.Exists && newerFile.Length < 80L * log9) {
             logZ = newerFile.FullName;
-            logi = (int)(newerFile.Length / 75);
+            logi = (int)(newerFile.Length / 80);
             log1(true);
           } else {
             logZ = olderFile.FullName;
