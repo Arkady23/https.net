@@ -6,7 +6,8 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//!!   ТОЧКА ВХОДА ДЛЯ АВТОНОМНОЙ ОТЛАДКИ (при запуске index.exe)    !!
+//!!  ТОЧКА ВХОДА ДЛЯ АВТОНОМНОЙ ОТЛАДКИ.                30.11.2026  !!
+//!!  Получает управление при запуске index.exe                      !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 string scriptName = args.Length > 0 ?
                     Path.GetFileNameWithoutExtension(args[0]) : "Test";
@@ -29,11 +30,11 @@ Stream debugInput = Console.IsInputRedirected
     ? Console.OpenStandardInput()
     : new MemoryStream(Encoding.UTF8.GetBytes("test_post_data=hello"));
 
-// Находим класс по имени и вызываем его метод EvalAsync
+// Находим класс по имени и вызываем его метод DoAsync
 var scriptType = typeof(Program).Assembly.GetTypes()
     .First(t => t.Name.Equals(scriptName, StringComparison.OrdinalIgnoreCase));
 var instance = Activator.CreateInstance(scriptType);
-var method = scriptType.GetMethod("EvalAsync");
+var method = scriptType.GetMethod("DoAsync");
 var (status, body) =
     await (Task<(string, byte[])>)method.Invoke(instance, [debugEnv, debugInput]);
 
@@ -43,11 +44,11 @@ if(body!=null) Console.OpenStandardOutput().Write(body);
 
 
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//!!  Тест. Вывод переменных окружения.                  24.11.2026  !!
+//!!  Тест. Вывод переменных окружения.                  30.11.2026  !!
 //!!  вызывается по URL .../test?123 или .../test.cs?456             !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 public class Test {
-  public async Task<(string status, byte[] body)> EvalAsync(
+  public async Task<(string status, byte[] body)> DoAsync(
                Dictionary<string, string> env, Stream input) {
     using var reader = new StreamReader(input, Encoding.UTF8, leaveOpen: true);
     string getEnv(string key) => env.TryGetValue(key, out var v) ? v : "";
@@ -79,18 +80,18 @@ STD_INPUT={STD_INPUT}.
 }
 
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//!!   Проверка POST-запроса.                            26.11.2026  !!
+//!!   Проверка POST-запроса.                            30.11.2026  !!
 //!!   вызывается по URL .../post или .../post.cs                    !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 public class Post {
-  public async Task<(string status, byte[] body)> EvalAsync(
+  public async Task<(string status, byte[] body)> DoAsync(
                Dictionary<string, string> env, Stream input) {
     using var reader = new StreamReader(input, Encoding.UTF8, leaveOpen: true);
     string STD_INPUT = await reader.ReadToEndAsync();
-    string DT = DateTime.Now.ToString("ddd MMM dd HH:mm:ss yyyy",
-                                      System.Globalization.CultureInfo.InvariantCulture);
-
-    string resp = $"Content-Type: text/plain; charset=utf-8\r\n\r\n{DT} response body: {STD_INPUT}";
+    string DT = DateTime.Now.ToString("dd.mm.yyyy HH:mm:ss",
+                            System.Globalization.CultureInfo.InvariantCulture);
+    string resp = $"Content-Type: text/plain; charset=utf-8\r\n\r\n{
+                                                DT} POST via C#:  {STD_INPUT}";
     return (null, Encoding.UTF8.GetBytes(resp));
   }
 }
