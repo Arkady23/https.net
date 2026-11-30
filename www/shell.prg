@@ -104,7 +104,7 @@ DEFINE CLASS Shell AS Custom OLEPUBLIC
     PUBL aRet[2]
     aRet[1] = m.ret
     aRet[2] = THIS.ToBlob()
-    RETURN @aRET
+    RETURN @aRet
   ENDFUNC
 
   * Method to evaluate expressions
