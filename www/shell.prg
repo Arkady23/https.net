@@ -101,9 +101,9 @@ DEFINE CLASS Shell AS Custom OLEPUBLIC
     CASE EMPTY(THIS.STD_OUTPUT)
        RETURN m.ret
     ENDCASE
-    LOCAL aRET[2]
-    aRET[1] = m.ret
-    aRET[2] = THIS.ToBlob()
+    PUBL aRet[2]
+    aRet[1] = m.ret
+    aRet[2] = THIS.ToBlob()
     RETURN @aRET
   ENDFUNC
 
