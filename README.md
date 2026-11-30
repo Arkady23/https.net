@@ -16,7 +16,7 @@ The https.net server can update dynamic IPv6 in Cloudflare's AAAA DNS records. T
 Below are examples of C# and .prg test scripts, along with the results of their execution.
 ```PowerShell
 PS D:\> D:\work\httpd\https.net.exe /?
-Multithreaded https.net server version 2.6.3, (C) a.kornienko.ru November 2026.
+Multithreaded https.net server version 2.6.4, (C) a.kornienko.ru November 2026.
 
 USAGE:
     https.net [Parameter1 Value1] [Parameter2 Value2] ...
@@ -96,7 +96,8 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//!!   ТОЧКА ВХОДА ДЛЯ АВТОНОМНОЙ ОТЛАДКИ (при запуске index.exe)    !!
+//!!  ТОЧКА ВХОДА ДЛЯ АВТОНОМНОЙ ОТЛАДКИ.                30.11.2026  !!
+//!!  Получает управление при запуске index.exe                      !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 string scriptName = args.Length > 0 ?
                     Path.GetFileNameWithoutExtension(args[0]) : "Test";
@@ -119,11 +120,11 @@ Stream debugInput = Console.IsInputRedirected
     ? Console.OpenStandardInput()
     : new MemoryStream(Encoding.UTF8.GetBytes("test_post_data=hello"));
 
-// Находим класс по имени и вызываем его метод EvalAsync
+// Находим класс по имени и вызываем его метод DoAsync
 var scriptType = typeof(Program).Assembly.GetTypes()
     .First(t => t.Name.Equals(scriptName, StringComparison.OrdinalIgnoreCase));
 var instance = Activator.CreateInstance(scriptType);
-var method = scriptType.GetMethod("EvalAsync");
+var method = scriptType.GetMethod("DoAsync");
 var (status, body) =
     await (Task<(string, byte[])>)method.Invoke(instance, [debugEnv, debugInput]);
 
@@ -131,12 +132,13 @@ var (status, body) =
 if(status!=null) Console.WriteLine(status);
 if(body!=null) Console.OpenStandardOutput().Write(body);
 
+
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//!!  Тест. Вывод переменных окружения.                  24.11.2026  !!
-//!!  вызывается по URL .../test.cs?123 или .../test?456             !!
+//!!  Тест. Вывод переменных окружения.                  30.11.2026  !!
+//!!  вызывается по URL .../test?123 или .../test.cs?456             !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 public class Test {
-  public async Task<(string status, byte[] body)> EvalAsync(
+  public async Task<(string status, byte[] body)> DoAsync(
                Dictionary<string, string> env, Stream input) {
     using var reader = new StreamReader(input, Encoding.UTF8, leaveOpen: true);
     string getEnv(string key) => env.TryGetValue(key, out var v) ? v : "";
@@ -168,18 +170,18 @@ STD_INPUT={STD_INPUT}.
 }
 
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//!!   Проверка POST-запроса.                            26.11.2026  !!
-//!!   вызывается по URL .../post.cs или .../post                    !!
+//!!   Проверка POST-запроса.                            30.11.2026  !!
+//!!   вызывается по URL .../post или .../post.cs                    !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 public class Post {
-  public async Task<(string status, byte[] body)> EvalAsync(
+  public async Task<(string status, byte[] body)> DoAsync(
                Dictionary<string, string> env, Stream input) {
     using var reader = new StreamReader(input, Encoding.UTF8, leaveOpen: true);
     string STD_INPUT = await reader.ReadToEndAsync();
-    string DT = DateTime.Now.ToString("ddd MMM dd HH:mm:ss yyyy",
-                                      System.Globalization.CultureInfo.InvariantCulture);
-
-    string resp = $"Content-Type: text/plain; charset=utf-8\r\n\r\n{DT} response body: {STD_INPUT}";
+    string DT = DateTime.Now.ToString("dd.mm.yyyy HH:mm:ss",
+                            System.Globalization.CultureInfo.InvariantCulture);
+    string resp = $"Content-Type: text/plain; charset=utf-8\r\n\r\n{
+                                                DT} POST via C#:  {STD_INPUT}";
     return (null, Encoding.UTF8.GetBytes(resp));
   }
 }
@@ -193,10 +195,10 @@ The visual result of the C# .NET10 script:
 ### Пример Visual Foxpro скрипта test.prg
 ```xBase
 * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
-*  Тест. Вывод переменных окружения.                   версия 26.06.2026  *
+*  Тест. Вывод переменных окружения.                   версия 30.11.2026  *
 * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
   #DEFINE CRLF 0h0D0A
-  STD_INPUT= Strconv(env.STD_INPUT,11)
+  STD_INPUT= Strconv(env.AllPost(),11)
 
 * Параметр charset="windows-1251" означает, что кодировка передаваемого текста -
 * "windows-1251".
@@ -205,23 +207,18 @@ The visual result of the C# .NET10 script:
   env.STD_OUTPUT= env.STD_OUTPUT + ;
      "<h1>Привет мир из Visual FoxPro!</h1>" + ;
      "<h3>Переменные окружения:</h3>" + ;
-     "Accept_Language=" + iif(vartype(env.Accept_Language)="U", ;
-                      "",env.Accept_Language) + ";<br>" + CRLF + ;
+     "User_Agent=" + iif(varType(env.User_Agent)="U", "", env.User_Agent) + ;
+                  ";<br>" + CRLF + ;
+     "Accept_Language=" + iif(varType(env.Accept_Language)="U", "", ;
+                  env.Accept_Language) + ";<br>" + CRLF + ;
+     "Cookie=" + iif(varType(env.Cookie)="U", "", env.Cookie) + ;
+                  ";<br>" + CRLF + ;
      "SERVER_PROTOCOL=" + env.SERVER_PROTOCOL + ";<br>" + CRLF + ;
      "SCRIPT_FILENAME=" + env.SCRIPT_FILENAME + ";<br>" + CRLF + ;
      "POST_FILENAME=" + env.POST_FILENAME + ";<br>" + CRLF +;
      "QUERY_STRING=" + env.QUERY_STRING + ";<br>" + CRLF + ;
      "REMOTE_ADDR=" + env.REMOTE_ADDR + ";<br>" + CRLF + ;
-     "User_Agent=" + iif(vartype(env.User_Agent)="U", ;
-                 "",env.User_Agent) + ";<br>" + CRLF + ;
-     "STD_INPUT=" + env.STD_INPUT + ";<br>" + CRLF + ;
-     "Cookie=" + iif(vartype(env.Cookie)="U",  ;
-             "",env.Cookie) + ";<br>" + CRLF +  ;
-     "ERROR_CODE=" + tran(env.ERROR_CODE) + ";<br>" + CRLF
-
-  IF env.ERROR_CODE > 0
-    env.STD_OUTPUT= env.STD_OUTPUT+ "ERROR_MESS=" + env.ERROR_MESS
-  ENDI
+     "STD_INPUT=" + m.STD_INPUT + ";<br>" + CRLF
 
 * P.S.
 * Также могут быть доступны и многие другие переменные окружения.
@@ -402,4 +399,5 @@ Statistics        Avg      Stdev        Max
 2.6.0 November 2026. Вместо Python-скриптов реализован механизм работы со скриптами на C# .NET10.  
 2.6.1 November 2026. Теперь prg-скрипты при изменении компилируются на лету благодаря подписки на C#. Повторитель foxpro9.Shell тоже изменен (новая версия 0.0.4). Теперь метод Eval() может принимать логический параметр необходимости компиляции.  
 2.6.2 November 2026. Убрано излишнее переключение файлов журнала X и Y. Теперь один файл с логами не переключается на второй файл пока его размер не достигнет примерного значения, заданного аргументами сервера.  
-2.6.3 November 2026. Удалены дублирующие подписки на prg-файлы. Изменен Повторитель foxpro9.Shell, версия 0.0.5! Повторитель теперь делит STD_INPUT на чанки. Это полезно, если общий объем POST слишком большой для VFP9/VFPA. Также это снимает нагрузку с сервера. Для этой же цели теперь формирование объекта окружения env происходит полностью на стороне повторителя, за исключением дополнительных чанков env.STD_INPUT1, env.STD_INPUT2 и т.д. Сообщения о возможных ошибках в скриптах теперь выводятся не в тексте, а в html.
+2.6.3 November 2026. Удалены дублирующие подписки на prg-файлы. Изменен Повторитель foxpro9.Shell, версия 0.0.5! Универсальный метод Eval() разделен на два специализированных метода: Eval() выполняет служебные команды и функции Visual FoxPro, а DO() — prg-скрипты. Повторитель теперь делит STD_INPUT на чанки. Это полезно, если общий объем POST слишком большой для VFP9/VFPA. Также это снимает нагрузку с сервера. Для этой же цели теперь формирование объекта окружения env происходит полностью на стороне повторителя, за исключением дополнительных чанков env.STD_INPUT1, env.STD_INPUT2 и т.д. Сообщения о возможных ошибках в скриптах теперь выводятся не в тексте, а в html.
+2.6.4 November 2026. Для единообразия с Visual FoxPro метод EvalAsync для скриптов на C# переименован в DoAsync.
