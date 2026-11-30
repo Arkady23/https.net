@@ -225,6 +225,9 @@ The visual result of the C# .NET10 script:
 * Перед использованием таких переменных следует проверять их
 * наличие. Названия прочих переменных окружения соответстуют
 * названиям заголовков в поступившем запросе.
+
+RETURN "200 OK"    && Если статус возврата "200 OK", то RETURN
+*                     можно не указывать.
 ```
 ### Пример Visual Foxpro скрипта post.prg
 ```xBase
@@ -237,6 +240,9 @@ The visual result of the C# .NET10 script:
 
   env.STD_OUTPUT= "Content-Type: text/html" + CRLF + CRLF + ;
       TRAN(DATETIME()) + " POST via PRG: " + env.AllPost()
+
+*RETURN "200 OK"    && Если статус возврата "200 OK", то RETURN
+*                     можно не указывать.
 ```
 Примеры онлайн:
 - https://a.kornienko.ru:8443/test.prg?lkdlkdlkdlkdlkd
