@@ -227,9 +227,9 @@ The visual result of the C# .NET10 script:
 * названиям заголовков в поступившем запросе.
 
 RETURN "200 OK"    && Если статус возврата "200 OK", то RETURN
-*                     можно не указывать.
+                   && можно не указывать.
 ```
-### Пример Visual Foxpro скрипта post.prg
+### Пример Visual FoxPro скрипта post.prg
 ```xBase
 * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 *  Проверка POST-запроса.                              версия 30.11.2026  *
@@ -242,7 +242,7 @@ RETURN "200 OK"    && Если статус возврата "200 OK", то RETU
       TRAN(DATETIME()) + " POST via PRG: " + env.AllPost()
 
 *RETURN "200 OK"    && Если статус возврата "200 OK", то RETURN
-*                     можно не указывать.
+*                   && можно не указывать.
 ```
 Примеры онлайн:
 - https://a.kornienko.ru:8443/test.prg?lkdlkdlkdlkdlkd
