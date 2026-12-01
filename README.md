@@ -3,7 +3,7 @@ High-performance multithreaded https.net server on .NET 10 with hot-reloadable C
 
 Высокопроизводительный многопоточный https.net сервер на .NET 10 с поддержкой C#-скриптов на лету (in-memory DLL), Visual FoxPro на COM и встроенной защитой от DoS-атак.
 ### General information
-The root folder for domains (www by default) should contain folders corresponding to the domain name and subdomain of the requested resource. If the request is http://a.kornienko.ru:8880 or https://a.kornienko.ru:8443, the root folder for domains should contain a folder named a., for example: D:/work/www/a.. If you need this same folder to open at a different address, you should create a symbolic link to this folder so that one folder is accessible from two different paths. To do this, use the Windows mklink command with the /d switch.  
+The root folder for domains (www by default) should contain folders corresponding to the domain name and subdomain of the requested resource. If the request is http://a.kornienko.ru:8880 or https://a.kornienko.ru:8443, the root folder for domains should contain a folder named a.kornienko.ru, for example: D:/work/www/a.kornienko.ru. If you need this same folder to open at a different address, you should create a symbolic link to this folder so that one folder is accessible from two different paths. To do this, use the Windows mklink command with the /d switch.  
 
 The number of threads should not be set to the maximum possible. The default is 500. Watch the log, the last numeric field in each entry shows the number of the running thread. Over time, you will understand how many simultaneous threads you have in use. This value is probably significantly less than 500.  
 
