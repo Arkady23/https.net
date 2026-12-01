@@ -38,7 +38,7 @@ var method = scriptType.GetMethod("DoAsync");
 var (status, body) =
     await (Task<(string, byte[])>)method.Invoke(instance, [debugEnv, debugInput]);
 
-// Выводим резальтат на консоль
+// Выводим результат на консоль
 if(status!=null) Console.WriteLine(status);
 if(body!=null) Console.OpenStandardOutput().Write(body);
 
