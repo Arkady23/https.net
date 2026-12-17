@@ -1,6 +1,6 @@
 *!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 *!!  Data exchange between https.net server and scripts via  !!
-*!!  COM EXE repeater                                        !!
+*!!  COM EXE wrapper                                         !!
 *!!  Authors: A.Kornienko & AI Collaborator      29.11.2026  !!
 *!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
