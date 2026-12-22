@@ -1,7 +1,7 @@
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 //!!                                                         !!
 //!!    https.net сервер на C#.      Автор: A.Б.Корниенко    !!
-//!!    class Session                версия от 30.11.2026    !!
+//!!    class Session                версия от 23.12.2026    !!
 //!!                                                         !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -438,6 +438,10 @@ namespace https2 {
           char[] rentBuffer = ArrayPool<char>.Shared.Rent(32);
           if(rentBuffer.AsSpan().TryWrite($"\tError. URL buffer overflow!",
                         out i)) {
+
+            // Вероятно это атака
+            if(F.ifIP(IP)) Interlocked.Increment(ref F.iIP);
+
             F.log2(rentBuffer.AsMemory(0, i));
           } else {
             ArrayPool<char>.Shared.Return(rentBuffer);

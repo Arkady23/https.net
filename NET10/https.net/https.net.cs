@@ -1,7 +1,7 @@
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 //!!                                                     !!
 //!!   https.net сервер на C#.    Автор: A.Б.Корниенко   !!
-//!!   Головной блок              версия от 30.11.2026   !!
+//!!   Головной блок              версия от 23.12.2026   !!
 //!!                                                     !!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -123,10 +123,11 @@ public class F : Form {
                  hs=hn+" server", leftSp="                       \t";
     public const string DI="index.html", stopIconText= hs+" is stopped",
                  logX=hn+".x.log", logY=hn+".y.log", DirectorySessions="Sessions",
-           //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-                 ver="version 2.6.4", verD="November 2026";   //!!
-           //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+                 verD="December 2026";     //!!
+    //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     public const  int i8=1500000, i9=2147483647;
+    static string ver=Application.ProductVersion.Split('+')[0], IPv6 = string.Empty, CerFile;
     public static int i, k, port, port1, Port, Port1, post, st, qu, bu, bu2, db, db1, maxVFP,
                   logi=0, log9=int.MaxValue, st1, stf, qu1, tw, iIP, iIP1,
                   lastDay= DateTime.UtcNow.Day,  // день последнего запуска прверки сертификата
@@ -165,11 +166,9 @@ public class F : Form {
     public static FileStream logFS = null;
     static FileSystemWatcher siteWatcher;
     public static dynamic[] vfp = null;
-    static string IPv6 = string.Empty;
     public static Type vfpa = null;
     public static byte[] vfpb;
     public static int[] vfpi;
-    static string CerFile;
     int a9=1000, s9=32767;
     static Server ser;
     bool l=true;      // Аргументы запуска верные
@@ -377,7 +376,7 @@ public class F : Form {
       iIP=iIP1=Port=Port1=0;
       DirectoryIndex=DI;
       post=33554432;
-      log9=10000;
+      log9=100000;
       port1=8880;
       port=8443;
       bu=131072;
