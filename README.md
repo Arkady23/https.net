@@ -16,7 +16,7 @@ The https.net server can update dynamic IPv6 in Cloudflare's AAAA DNS records. T
 Below are examples of C# and .prg test scripts, along with the results of their execution.
 ```PowerShell
 PS D:\> D:\work\httpd\https.net.exe /?
-Multithreaded https.net server version 2.6.4, (C) a.kornienko.ru November 2026.
+Multithreaded https.net server version 2.6.5, (C) a.kornienko.ru November 2026.
 
 USAGE:
     https.net [Parameter1 Value1] [Parameter2 Value2] ...
@@ -60,7 +60,7 @@ Parameters:                                                                  Val
              FoxPro9.exe COMs are created as needed, depending on the number
              of concurrent requests. The maximum value is 32767.
      -f1     The initial number of pre-created FoxPro9.exe COMs.                 2
-     -log    Size of the query log in rows. The log consists of two              10000
+     -log    Size of the query log in rows. The log consists of two              100000
              interleaved versions https.net.x.log and https.net.y.log. If the
              size is set to less than 80, then the log is not kept.
      -post   Maximum size of the accepted request to transfer to the script      33554432
@@ -418,4 +418,5 @@ Statistics        Avg      Stdev        Max
 2.6.1 November 2026. Теперь prg-скрипты при изменении компилируются на лету благодаря подписке на C#. COM-обёртка foxpro9.Shell тоже изменена (новая версия 0.0.4). Теперь метод Eval() может принимать логический параметр необходимости компиляции.  
 2.6.2 November 2026. Убрано излишнее переключение файлов журнала X и Y. Теперь один файл с логами не переключается на второй файл пока его размер не достигнет примерного значения, заданного аргументами сервера.  
 2.6.3 November 2026. Удалены дублирующие подписки на prg-файлы. Изменена COM-обёртка foxpro9.Shell, версия 0.0.5! Универсальный метод Eval() разделен на два специализированных метода: Eval() выполняет служебные команды и функции Visual FoxPro, а DO() — prg-скрипты. Обёртка теперь делит STD_INPUT на чанки. Это полезно, если общий объем POST слишком большой для VFP9/VFPA. Также это снимает нагрузку с сервера. Для этой же цели теперь формирование объекта окружения env происходит полностью на стороне обёртки, за исключением дополнительных чанков env.STD_INPUT1, env.STD_INPUT2 и т.д. Сообщения о возможных ошибках в скриптах теперь выводятся не в тексте, а в html.  
-2.6.4 November 2026. Для единообразия с Visual FoxPro метод EvalAsync для скриптов на C# переименован в DoAsync. Изменена COM-обёртка foxpro9.Shell, версия 0.0.6! В обёртке исправлена ошибка возврата статуса по ссылке.
+2.6.4 November 2026. Для единообразия с Visual FoxPro метод EvalAsync для скриптов на C# переименован в DoAsync. Изменена COM-обёртка foxpro9.Shell, версия 0.0.6! В обёртке исправлена ошибка возврата статуса по ссылке.  
+2.6.5 December 2026. Добавлена защита от атак с переполнением буфера URL.  
